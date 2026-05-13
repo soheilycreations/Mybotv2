@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Dual-Barrier Hedge Bot — Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#040810;--panel:#080f1e;--border:#0d2444;--cyan:#00f5ff;--green:#00ff88;--red:#ff2d55;--yellow:#ffd60a;--dim:#1a3a5c;--text:#c8e6ff;--mono:'Share Tech Mono',monospace;--display:'Orbitron',sans-serif;}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--mono);min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background-image:linear-gradient(rgba(0,245,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,245,255,.03) 1px,transparent 1px);background-size:40px 40px;}
+.wrapper{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:20px 16px;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* ── Manual Input Panel ── */
+.input-panel{background:var(--panel);border:1px solid var(--cyan);border-radius:6px;padding:24px;margin-bottom:24px;box-shadow:0 0 30px rgba(0,245,255,.08);}
+.input-title{font-family:var(--display);font-size:.75rem;letter-spacing:.18em;color:var(--cyan);text-transform:uppercase;margin-bottom:6px;display:flex;align-items:center;gap:8px;}
+.input-title::before{content:'//';color:var(--dim);}
+.input-sub{font-size:.68rem;color:#3a6080;margin-bottom:20px;line-height:1.7;}
+
+.input-grid{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;margin-bottom:12px;}
+.inp-wrap{display:flex;flex-direction:column;gap:4px;}
+.inp-label{font-size:.6rem;color:#3a6080;letter-spacing:.1em;text-transform:uppercase;}
+.inp{background:#020609;border:1px solid var(--border);border-radius:4px;padding:10px 12px;font-family:var(--mono);font-size:.8rem;color:var(--cyan);outline:none;width:100%;}
+.inp:focus{border-color:var(--cyan);}
+.inp.win{border-color:var(--green);color:var(--green);}
+.inp.loss{border-color:var(--red);color:var(--red);}
+
+.btn-add-win{padding:10px 16px;border:1px solid var(--green);border-radius:4px;font-family:var(--display);font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;background:rgba(0,255,136,.1);color:var(--green);transition:all .2s;align-self:flex-end;}
+.btn-add-win:hover{background:rgba(0,255,136,.2);}
+.btn-add-loss{padding:10px 16px;border:1px solid var(--red);border-radius:4px;font-family:var(--display);font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;background:rgba(255,45,85,.1);color:var(--red);transition:all .2s;align-self:flex-end;}
+.btn-add-loss:hover{background:rgba(255,45,85,.2);}
+
+.quick-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.qbtn{padding:6px 14px;border:1px solid var(--border);border-radius:3px;font-family:var(--mono);font-size:.65rem;cursor:pointer;background:transparent;color:#5a8cbf;transition:all .2s;}
+.qbtn:hover{border-color:var(--cyan);color:var(--cyan);}
+.qbtn.win{border-color:var(--green);color:var(--green);}
+.qbtn.loss{border-color:var(--red);color:var(--red);}
+
+/* ── Header ── */
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:16px;margin-bottom:24px;}
+.logo{font-family:var(--display);font-size:1rem;font-weight:900;color:var(--cyan);letter-spacing:.12em;text-shadow:0 0 18px rgba(0,245,255,.6);}
+.logo span{color:var(--green);}
+.live-indicator{display:flex;align-items:center;gap:8px;font-size:.7rem;color:var(--green);}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 1.2s infinite;}
+
+/* ── KPI strip ── */
+.kpi-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:24px;}
+.kpi{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:14px 16px;position:relative;overflow:hidden;}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--cyan),var(--green));}
+.kpi-label{font-size:.58rem;letter-spacing:.12em;color:#5a8cbf;text-transform:uppercase;margin-bottom:8px;}
+.kpi-val{font-family:var(--display);font-size:1.3rem;font-weight:700;color:var(--cyan);}
+.kpi-val.pos{color:var(--green);}
+.kpi-val.neg{color:var(--red);}
+.kpi-sub{font-size:.58rem;color:#2a5070;margin-top:4px;}
+
+/* ── Main grid ── */
+.main-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:4px;padding:16px;}
+.panel-title{font-family:var(--display);font-size:.62rem;letter-spacing:.15em;color:var(--cyan);text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+.panel-title::before{content:'//';color:var(--dim);}
+
+/* ── Contract cards ── */
+.contract-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
+.contract-card{border:1px solid var(--border);border-radius:4px;padding:12px;background:rgba(8,15,30,.8);transition:all .3s;}
+.contract-card.win{border-color:var(--green);background:rgba(0,255,136,.05);}
+.contract-card.lose{border-color:var(--red);background:rgba(255,45,85,.05);}
+.cc-badge{font-family:var(--display);font-size:.65rem;letter-spacing:.1em;margin-bottom:6px;}
+.cc-result{font-size:.78rem;margin-top:6px;}
+.cc-result.win{color:var(--green);}
+.cc-result.lose{color:var(--red);}
+.cc-result.pending{color:var(--yellow);}
+
+/* ── History ── */
+.history-wrap{max-height:200px;overflow-y:auto;}
+.history-wrap::-webkit-scrollbar{width:3px;}
+.history-wrap::-webkit-scrollbar-thumb{background:var(--dim);}
+.hist-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(13,36,68,.5);font-size:.65rem;}
+.hist-row:last-child{border-bottom:none;}
+.hist-round{color:#3a6080;}
+.hist-stake{color:#5a8cbf;}
+.hist-result{font-family:var(--display);font-size:.6rem;}
+.hist-result.win{color:var(--green);}
+.hist-result.loss{color:var(--red);}
+
+/* ── Martingale ── */
+.mart-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;}
+.mart-step{padding:4px 10px;font-size:.65rem;border-radius:2px;border:1px solid var(--border);color:#3a6080;transition:all .2s;}
+.mart-step.active{border-color:var(--yellow);color:var(--yellow);background:rgba(255,214,10,.1);}
+.mart-step.done{border-color:var(--red);color:var(--red);background:rgba(255,45,85,.08);}
+
+/* ── Bars ── */
+.bar-wrap{margin:10px 0;}
+.bar-label{display:flex;justify-content:space-between;font-size:.62rem;color:#5a8cbf;margin-bottom:4px;}
+.bar-track{height:6px;background:var(--border);border-radius:3px;overflow:hidden;}
+.bar-tp{height:100%;background:linear-gradient(90deg,#00c26b,var(--green));border-radius:3px;transition:width .5s;}
+.bar-sl{height:100%;background:linear-gradient(90deg,var(--red),#ff6b8a);border-radius:3px;transition:width .5s;}
+
+/* ── Console ── */
+.console{background:#020609;border:1px solid var(--border);border-radius:4px;padding:12px;height:180px;overflow-y:auto;font-size:.65rem;line-height:1.8;}
+.console::-webkit-scrollbar{width:3px;}
+.console::-webkit-scrollbar-thumb{background:var(--dim);}
+.log-line{display:flex;gap:8px;}
+.log-ts{color:#2a5070;flex-shrink:0;}
+.log-msg.info{color:var(--cyan);}
+.log-msg.win{color:var(--green);}
+.log-msg.loss{color:var(--red);}
+.log-msg.warn{color:var(--yellow);}
+.log-msg.sys{color:#5a8cbf;}
+
+/* ── Bottom controls ── */
+.controls{display:flex;gap:10px;margin-top:16px;}
+.btn{flex:1;padding:11px;border:1px solid;border-radius:3px;font-family:var(--display);font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:all .2s;background:transparent;}
+.btn-reset{border-color:var(--red);color:var(--red);}
+.btn-reset:hover{background:rgba(255,45,85,.1);}
+.btn-export{border-color:var(--cyan);color:var(--cyan);}
+.btn-export:hover{background:rgba(0,245,255,.08);}
+
+@media(max-width:680px){.kpi-strip{grid-template-columns:repeat(2,1fr);}.main-grid{grid-template-columns:1fr;}.input-grid{grid-template-columns:1fr 1fr;}}
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+<!-- ═══ MANUAL INPUT PANEL ═══ -->
+<div class="input-panel">
+  <div class="input-title">Trade Input — Manual Tracker</div>
+  <div class="input-sub">
+    bot.deriv.com එකේ trade result ආවාම — WIN හෝ LOSS button click කරන්න! 🎯<br/>
+    Stake amount දාලා result record කරන්න — dashboard automatically update වෙනවා!
+  </div>
+
+  <div class="input-grid">
+    <div class="inp-wrap">
+      <div class="inp-label">Stake/Side ($)</div>
+      <input type="number" class="inp" id="inpStake" value="0.50" step="0.01" min="0.01"/>
+    </div>
+    <div class="inp-wrap">
+      <div class="inp-label">Higher Result</div>
+      <select class="inp" id="inpHigh">
+        <option value="win">✅ WIN</option>
+        <option value="loss">❌ LOSS</option>
+      </select>
+    </div>
+    <div class="inp-wrap">
+      <div class="inp-label">Lower Result</div>
+      <select class="inp" id="inpLow">
+        <option value="loss">❌ LOSS</option>
+        <option value="win">✅ WIN</option>
+      </select>
+    </div>
+    <div class="inp-wrap">
+      <div class="inp-label">Add Round</div>
+      <button class="btn-add-win" onclick="addRound()">+ Add Round</button>
+    </div>
+  </div>
+
+  <!-- Quick buttons -->
+  <div style="font-size:.62rem;color:#3a6080;margin-bottom:6px;">⚡ Quick Add:</div>
+  <div class="quick-btns">
+    <button class="qbtn win" onclick="quickAdd('higher_wins')">▲ Higher Wins</button>
+    <button class="qbtn win" onclick="quickAdd('lower_wins')">▼ Lower Wins</button>
+    <button class="qbtn loss" onclick="quickAdd('both_loss')">❌ Both Loss</button>
+    <button class="qbtn win" onclick="quickAdd('both_win')">✅ Both Win</button>
+  </div>
+</div>
+
+<!-- ═══ HEADER ═══ -->
+<header>
+  <div class="logo">DUAL<span>·</span>BARRIER <span>HEDGE</span> BOT</div>
+  <div class="live-indicator"><div class="live-dot"></div>LIVE TRACKER</div>
+</header>
+
+<!-- ═══ KPI STRIP ═══ -->
+<div class="kpi-strip">
+  <div class="kpi"><div class="kpi-label">Session P&L</div><div class="kpi-val" id="kpiPnl">$0.00</div><div class="kpi-sub">Target: +$2.00</div></div>
+  <div class="kpi"><div class="kpi-label">Current Stake</div><div class="kpi-val" id="kpiStake">$0.50</div><div class="kpi-sub">Per side</div></div>
+  <div class="kpi"><div class="kpi-label">Rounds</div><div class="kpi-val" id="kpiRounds">0</div><div class="kpi-sub" id="kpiWR">Win Rate: —</div></div>
+  <div class="kpi"><div class="kpi-label">Wins</div><div class="kpi-val pos" id="kpiWins">0</div><div class="kpi-sub">Rounds won</div></div>
+  <div class="kpi"><div class="kpi-label">Losses</div><div class="kpi-val neg" id="kpiLosses">0</div><div class="kpi-sub">Consec: <span id="kpiConsec">0</span></div></div>
+</div>
+
+<!-- ═══ MAIN GRID ═══ -->
+<div class="main-grid">
+  <div>
+    <!-- Last Round -->
+    <div class="panel" style="margin-bottom:16px">
+      <div class="panel-title">Last Round</div>
+      <div class="contract-row">
+        <div class="contract-card" id="cardHigher">
+          <div class="cc-badge" style="color:var(--green)">▲ HIGHER</div>
+          <div style="font-size:.65rem;color:#5a8cbf;margin-top:4px">Barrier: <span style="color:var(--cyan)">+0.60</span></div>
+          <div class="cc-result pending" id="resultHigh">● Pending</div>
+        </div>
+        <div class="contract-card" id="cardLower">
+          <div class="cc-badge" style="color:var(--red)">▼ LOWER</div>
+          <div style="font-size:.65rem;color:#5a8cbf;margin-top:4px">Barrier: <span style="color:var(--cyan)">-0.60</span></div>
+          <div class="cc-result pending" id="resultLow">● Pending</div>
+        </div>
+      </div>
+      <div id="roundSummary" style="font-size:.7rem;color:#3a6080;text-align:center;padding:8px;">Round result add කරන්න ⬆️</div>
+    </div>
+
+    <!-- Martingale -->
+    <div class="panel">
+      <div class="panel-title">Martingale Ladder</div>
+      <div class="mart-row" id="martRow">
+        <div class="mart-step active">$0.50</div>
+        <div class="mart-step">$1.05</div>
+        <div class="mart-step">$2.21</div>
+        <div class="mart-step">$4.63</div>
+      </div>
+      <div style="font-size:.58rem;color:#2a5070;margin-top:10px">⚠ Step 3+ may breach $4 SL — be careful!</div>
+
+      <!-- Next stake suggestion -->
+      <div style="margin-top:12px;padding:10px;background:rgba(0,0,0,.3);border-radius:4px;border:1px solid var(--border);">
+        <div style="font-size:.6rem;color:#3a6080;margin-bottom:4px">NEXT STAKE (Auto-calculated)</div>
+        <div style="font-family:var(--display);font-size:1rem;color:var(--yellow)" id="nextStakeDisplay">$0.50 / side</div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <!-- Risk Management -->
+    <div class="panel" style="margin-bottom:16px">
+      <div class="panel-title">Risk Management</div>
+      <div class="bar-wrap">
+        <div class="bar-label"><span>🎯 Take Profit Progress</span><span id="tpLabel">$0.00 / $2.00</span></div>
+        <div class="bar-track"><div class="bar-tp" id="tpBar" style="width:0%"></div></div>
+      </div>
+      <div class="bar-wrap">
+        <div class="bar-label"><span>🛑 Stop Loss Risk</span><span id="slLabel">$0.00 / $4.00</span></div>
+        <div class="bar-track"><div class="bar-sl" id="slBar" style="width:0%"></div></div>
+      </div>
+
+      <!-- Status badge -->
+      <div style="margin-top:14px;text-align:center;" id="statusBadge">
+        <span style="padding:6px 16px;border:1px solid var(--cyan);border-radius:3px;font-family:var(--display);font-size:.6rem;color:var(--cyan);letter-spacing:.1em">● TRADING ACTIVE</span>
+      </div>
+    </div>
+
+    <!-- Trade History -->
+    <div class="panel">
+      <div class="panel-title">Trade History</div>
+      <div class="history-wrap" id="historyWrap">
+        <div style="text-align:center;color:#1a3a5c;font-size:.65rem;padding:20px">Trades add කරාම history දකිනවා…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Console -->
+<div class="panel">
+  <div class="panel-title">Console Log</div>
+  <div class="console" id="console"></div>
+</div>
+
+<!-- Controls -->
+<div class="controls">
+  <button class="btn btn-export" onclick="exportData()">📊 Export CSV</button>
+  <button class="btn btn-reset" onclick="resetAll()">↺ Reset Session</button>
+</div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  MANUAL TRADE TRACKER DASHBOARD
+//  bot.deriv.com result → manually input here
+//  No API token needed!
+// ══════════════════════════════════════════════
+
+const INITIAL_STAKE = 0.50;
+const MARTINGALE    = 2.1;
+const SL            = -4.00;
+const TP            =  2.00;
+const PAYOUT_RATE   = 0.87; // ~87% payout for Higher/Lower
+
+let state = {
+  sessionPnl: 0, stake: INITIAL_STAKE,
+  wins: 0, losses: 0, consecLoss: 0, rounds: 0
+};
+let history = [];
+
+function ts(){ return new Date().toLocaleTimeString('en-GB',{hour12:false}); }
+function fmt(n){ return (n>=0?'+':'-')+'$'+Math.abs(n).toFixed(2); }
+
+function log(msg, type='info'){
+  const c = document.getElementById('console');
+  const d = document.createElement('div');
+  d.className = 'log-line';
+  d.innerHTML = `<span class="log-ts">[${ts()}]</span><span class="log-msg ${type}">${msg}</span>`;
+  c.appendChild(d);
+  c.scrollTop = c.scrollHeight;
+}
+
+// ── Quick Add Buttons ──
+function quickAdd(type){
+  const stake = parseFloat(document.getElementById('inpStake').value) || state.stake;
+  let highWin, lowWin;
+  if(type==='higher_wins'){ highWin=true; lowWin=false; }
+  else if(type==='lower_wins'){ highWin=false; lowWin=true; }
+  else if(type==='both_loss'){ highWin=false; lowWin=false; }
+  else if(type==='both_win'){ highWin=true; lowWin=true; }
+  processRound(stake, highWin, lowWin);
+}
+
+// ── Manual Add ──
+function addRound(){
+  const stake   = parseFloat(document.getElementById('inpStake').value) || state.stake;
+  const highWin = document.getElementById('inpHigh').value === 'win';
+  const lowWin  = document.getElementById('inpLow').value  === 'win';
+  processRound(stake, highWin, lowWin);
+}
+
+// ── Process Round ──
+function processRound(stake, highWin, lowWin){
+  state.rounds++;
+
+  // Calculate P&L
+  let roundPnl = 0;
+  if(highWin) roundPnl += stake * PAYOUT_RATE; else roundPnl -= stake;
+  if(lowWin)  roundPnl += stake * PAYOUT_RATE; else roundPnl -= stake;
+
+  state.sessionPnl += roundPnl;
+
+  // Update contract cards
+  const cH = document.getElementById('cardHigher');
+  const cL = document.getElementById('cardLower');
+  const rH = document.getElementById('resultHigh');
+  const rL = document.getElementById('resultLow');
+
+  cH.className = 'contract-card ' + (highWin?'win':'lose');
+  cL.className = 'contract-card ' + (lowWin?'win':'lose');
+  rH.className = 'cc-result ' + (highWin?'win':'lose');
+  rL.className = 'cc-result ' + (lowWin?'win':'lose');
+  rH.textContent = highWin ? `● WIN +$${(stake*PAYOUT_RATE).toFixed(2)}` : `● LOSS -$${stake.toFixed(2)}`;
+  rL.textContent = lowWin  ? `● WIN +$${(stake*PAYOUT_RATE).toFixed(2)}` : `● LOSS -$${stake.toFixed(2)}`;
+
+  // Round summary
+  document.getElementById('roundSummary').textContent = 
+    `Round #${state.rounds}: ${fmt(roundPnl)} | Session: ${fmt(state.sessionPnl)}`;
+  document.getElementById('roundSummary').style.color = roundPnl > 0 ? 'var(--green)' : 'var(--red)';
+
+  // Log
+  log(`Round #${state.rounds} | Stake: $${stake.toFixed(2)}/side | Higher: ${highWin?'WIN':'LOSS'} | Lower: ${lowWin?'WIN':'LOSS'} | P&L: ${fmt(roundPnl)}`, roundPnl>0?'win':'loss');
+
+  // Win/Loss logic
+  if(roundPnl > 0){
+    state.wins++;
+    state.consecLoss = 0;
+    state.stake = INITIAL_STAKE;
+    log(`✅ WIN — Resetting stake to $${INITIAL_STAKE.toFixed(2)}`, 'win');
+  } else {
+    state.losses++;
+    state.consecLoss++;
+    state.stake = parseFloat((stake * MARTINGALE).toFixed(2));
+    log(`❌ LOSS — Next stake: $${state.stake.toFixed(2)}/side (2.1x Martingale)`, 'loss');
+  }
+
+  // Add to history
+  history.unshift({
+    round: state.rounds, stake,
+    highWin, lowWin, pnl: roundPnl,
+    total: state.sessionPnl, time: ts()
+  });
+
+  // Update next stake input
+  document.getElementById('inpStake').value = state.stake.toFixed(2);
+
+  // Check SL/TP
+  if(state.sessionPnl <= SL){
+    log('🛑 STOP LOSS HIT — $4.00 loss reached! Stop trading!', 'loss');
+    document.getElementById('statusBadge').innerHTML = '<span style="padding:6px 16px;border:1px solid var(--red);border-radius:3px;font-family:var(--display);font-size:.6rem;color:var(--red);letter-spacing:.1em">🛑 STOP LOSS HIT</span>';
+  }
+  if(state.sessionPnl >= TP){
+    log('🎯 TAKE PROFIT HIT — $2.00 target reached! Great session!', 'win');
+    document.getElementById('statusBadge').innerHTML = '<span style="padding:6px 16px;border:1px solid var(--green);border-radius:3px;font-family:var(--display);font-size:.6rem;color:var(--green);letter-spacing:.1em">🎯 TARGET REACHED!</span>';
+  }
+
+  updateUI();
+}
+
+// ── Update UI ──
+function updateUI(){
+  const p = state.sessionPnl;
+
+  // KPIs
+  const pnlEl = document.getElementById('kpiPnl');
+  pnlEl.textContent = (p>=0?'+':'-')+'$'+Math.abs(p).toFixed(2);
+  pnlEl.className = 'kpi-val ' + (p>0?'pos':p<0?'neg':'');
+  document.getElementById('kpiStake').textContent = '$'+state.stake.toFixed(2);
+  document.getElementById('kpiRounds').textContent = state.rounds;
+  document.getElementById('kpiWins').textContent = state.wins;
+  document.getElementById('kpiLosses').textContent = state.losses;
+  document.getElementById('kpiConsec').textContent = state.consecLoss;
+  const wr = state.rounds>0?((state.wins/state.rounds)*100).toFixed(1)+'%':'—';
+  document.getElementById('kpiWR').textContent = 'Win Rate: '+wr;
+
+  // Bars
+  document.getElementById('tpBar').style.width = Math.min(100,Math.max(0,(p/TP)*100))+'%';
+  document.getElementById('slBar').style.width = Math.min(100,Math.max(0,(-p/4)*100))+'%';
+  document.getElementById('tpLabel').textContent = fmt(p)+' / $2.00';
+  document.getElementById('slLabel').textContent = '$'+Math.abs(Math.min(0,p)).toFixed(2)+' / $4.00';
+
+  // Next stake display
+  document.getElementById('nextStakeDisplay').textContent = '$'+state.stake.toFixed(2)+' / side';
+
+  // Martingale ladder
+  document.querySelectorAll('.mart-step').forEach((s,i)=>{
+    s.classList.remove('active','done');
+    const ss = INITIAL_STAKE * Math.pow(MARTINGALE,i);
+    s.textContent = '$'+ss.toFixed(2);
+    if(Math.abs(state.stake-ss)<0.01) s.classList.add('active');
+    else if(ss<state.stake) s.classList.add('done');
+  });
+
+  // History
+  const hw = document.getElementById('historyWrap');
+  hw.innerHTML = history.slice(0,20).map(h => `
+    <div class="hist-row">
+      <span class="hist-round">#${h.round}</span>
+      <span class="hist-stake">$${h.stake.toFixed(2)}/side</span>
+      <span style="font-size:.6rem;color:#3a6080">${h.highWin?'▲W':'▲L'} ${h.lowWin?'▼W':'▼L'}</span>
+      <span class="hist-result ${h.pnl>0?'win':'loss'}">${fmt(h.pnl)}</span>
+      <span style="font-size:.58rem;color:#2a5070">${h.time}</span>
+    </div>
+  `).join('');
+}
+
+// ── Export CSV ──
+function exportData(){
+  const rows = ['Round,Stake,Higher,Lower,Round P&L,Session Total,Time'];
+  history.forEach(h => {
+    rows.push(`${h.round},${h.stake},${h.highWin?'WIN':'LOSS'},${h.lowWin?'WIN':'LOSS'},${h.pnl.toFixed(2)},${h.total.toFixed(2)},${h.time}`);
+  });
+  const blob = new Blob([rows.join('\n')], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'hedge-bot-session-'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click();
+  log('📊 Session data exported to CSV!', 'sys');
+}
+
+// ── Reset ──
+function resetAll(){
+  if(!confirm('Session data reset කරන්නද?')) return;
+  state = {sessionPnl:0,stake:INITIAL_STAKE,wins:0,losses:0,consecLoss:0,rounds:0};
+  history = [];
+  document.getElementById('inpStake').value = '0.50';
+  document.getElementById('cardHigher').className = 'contract-card';
+  document.getElementById('cardLower').className  = 'contract-card';
+  document.getElementById('resultHigh').className = 'cc-result pending';
+  document.getElementById('resultHigh').textContent = '● Pending';
+  document.getElementById('resultLow').className  = 'cc-result pending';
+  document.getElementById('resultLow').textContent  = '● Pending';
+  document.getElementById('roundSummary').textContent = 'Round result add කරන්න ⬆️';
+  document.getElementById('roundSummary').style.color = '';
+  document.getElementById('statusBadge').innerHTML = '<span style="padding:6px 16px;border:1px solid var(--cyan);border-radius:3px;font-family:var(--display);font-size:.6rem;color:var(--cyan);letter-spacing:.1em">● TRADING ACTIVE</span>';
+  document.getElementById('console').innerHTML = '';
+  updateUI();
+  log('↺ Session reset. Ready for new session!', 'sys');
+}
+
+// Init
+updateUI();
+log('Dashboard ready! bot.deriv.com result ආවාම Quick Add buttons use කරන්න.', 'sys');
+log('Strategy: BB(20,2) Filter | Higher +0.6 / Lower -0.6 | 5 Ticks', 'info');
+log('SL: $4.00 | TP: $2.00 | Martingale: 2.1x | Initial Stake: $0.50/side', 'info');
+</script>
+</body>
+</html>
